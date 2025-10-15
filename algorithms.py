@@ -1,4 +1,5 @@
 import torch
+import math
 from levels import Environment
 
 
@@ -30,7 +31,10 @@ def grad_descent(step_fn, env):
     
     """
     # Question ONE
-    pass
+
+    while (env.status() == 0):
+        env.step_to(env.steps[-1] + step_fn(env.curr_pos))
+    return env.steps
 
 
 def momentum_grad_descent(rate, env):
@@ -56,11 +60,16 @@ class MomentumStepFunction:
     """    
     def __init__(self, loss_gradient, learning_rate, momentum_rate):
         # Question TWO
-        pass
+        self.loss_gradient = loss_gradient
+        self.learning_rate = learning_rate
+        self.momentum_rate = momentum_rate
+        self.previous_step = 0
         
     def __call__(self, pos):
         # Question TWO
-        pass
+        new_step = -self.learning_rate*self.loss_gradient(pos) + self.momentum_rate * self.previous_step
+        self.previous_step = new_step
+        return new_step
 
 
 def adagrad(rate, env):
@@ -86,11 +95,20 @@ class AdagradStepFunction:
     """
     def __init__(self, loss_gradient, learning_rate, delta = 0.0000001):
         # Question THREE
-        pass
+        self.loss_gradient = loss_gradient
+        self.learning_rate = learning_rate
+        self.delta = delta
+        self.previous_gradients = []
         
     def __call__(self, pos):
-        # Question THREE
-        pass       
+        self.previous_gradients.append(self.loss_gradient(pos))
+        grad_sum = 0
+        for grad in self.previous_gradients:
+            grad_sum += grad*grad
+        grad_sum = torch.sqrt(grad_sum)
+
+        new_learning_rate = self.learning_rate/(self.delta + grad_sum)
+        return -new_learning_rate*self.loss_gradient(pos)      
 
 
 def rmsprop(rate, decay_rate, env):
@@ -116,8 +134,22 @@ class RmsPropStepFunction:
     """
     def __init__(self, loss_gradient, learning_rate, decay_rate, delta=0.000001):
         # Question FOUR
-        pass
+        self.loss_gradient = loss_gradient
+        self.learning_rate = learning_rate
+        self.decay_rate = decay_rate
+        self.delta = delta
+        self.is_t_zero = True
+        self.previous_decaying_avg = 0
         
     def __call__(self, pos):
         # Question FOUR
-        pass
+        m = 0
+        if (self.is_t_zero):
+            m = self.loss_gradient(pos)*self.loss_gradient(pos)
+            self.is_t_zero = False
+        else:
+            m = self.decay_rate*self.previous_decaying_avg+(1-self.decay_rate)*self.loss_gradient(pos)*self.loss_gradient(pos)
+        self.previous_decaying_avg = m
+        alpha = self.learning_rate/((self.delta) + torch.sqrt(m))
+        return -alpha*self.loss_gradient(pos)
+        
